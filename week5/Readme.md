@@ -6,3 +6,4 @@ This repository includes source code examples developed for COMP 323-488.
 
 * Pygame
 	* sprites
+	* Conway's Game of Life
