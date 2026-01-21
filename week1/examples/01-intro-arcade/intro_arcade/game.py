@@ -33,7 +33,10 @@ class Game:
 
         self.save_path = Path(__file__).resolve().parent.parent / "save.json"
         self.high_score = self._load_high_score()
-
+        self.max_ammo = 5
+        self.ammo = 5
+        #can change to inc difficulty
+        self.max_enemies = 3
         self.state: str = "title"  # title | playing | gameover
         self._reset_run()
 
@@ -55,7 +58,12 @@ class Game:
     def _reset_run(self) -> None:
         self.player = pygame.Rect(self.w // 2 - 16, self.h // 2 - 16, 32, 32)
         self.player_v = pygame.Vector2(0, 0)
-
+        #bullet stuff
+        self.bullet: pygame.Rect | None = None
+        self.bullet_v = pygame.Vector2(0, 0)
+        self.bullet_speed = 600
+        self.ammo = self.max_ammo
+        
         self.score = 0
         self.alive_time = 0.0
 
@@ -72,6 +80,13 @@ class Game:
     def _spawn_coin(self) -> pygame.Rect:
         # Keep coin away from top HUD area.
         return pygame.Rect(random.randrange(20, self.w - 20), random.randrange(90, self.h - 20), 18, 18)
+    
+    #spawns enemy
+    def spawn_enemy(self) -> None:
+        rect = pygame.Rect(random.randrange(40, self.w - 40), random.randrange(80,self.h - 40), 36, 36)
+        v = pygame.Vector2(random.choice([-1, 1]) * 220, random.choice([-1,1]) * 180)
+        self.enemy_rects.append(rect)
+        self.enemy_vs.append(v)
 
     def handle_event(self, event: pygame.event.Event) -> None:
         if event.type == pygame.KEYDOWN:
@@ -82,6 +97,10 @@ class Game:
                 if self.state in ("title", "gameover"):
                     self._reset_run()
                     self.state = "playing"
+            if event.key == pygame.K_SPACE:
+                if self.state in ("playing"):
+                    self._shoot()
+                    
 
     def update(self, dt: float) -> None:
         if self.state != "playing":
@@ -109,6 +128,14 @@ class Game:
 
         self.player.x += int(self.player_v.x * dt)
         self.player.y += int(self.player_v.y * dt)
+        if self.bullet is not None:
+            self.bullet.x += int(self.bullet_v.x * dt)
+            self.bullet.y += int(self.bullet_v.y * dt)
+
+        # destroy bullet if offscreen
+            if not self.screen.get_rect().colliderect(self.bullet):
+                self.bullet = None
+        
         self.player.clamp_ip(pygame.Rect(0, 60, self.w, self.h - 60))
 
         # Enemies: bounce around the playfield.
@@ -133,7 +160,12 @@ class Game:
         # Collision: player with coin.
         if self.player.colliderect(self.coin):
             self.score += 1
+            self.ammo = self.max_ammo
             self.coin = self._spawn_coin()
+            
+            while len(self.enemy_rects) < self.max_enemies:
+                self.spawn_enemy()
+            
 
         # Collision: player with enemies.
         if self.player.collidelist(self.enemy_rects) != -1:
@@ -141,7 +173,17 @@ class Game:
             if self.score > self.high_score:
                 self.high_score = self.score
                 self._save_high_score()
+                
+        #Collisoin: bullet with enemies
+        if self.bullet is not None:
+            hit = self.bullet.collidelist(self.enemy_rects)
+            if hit != -1:
+                self.score += 5
+                del self.enemy_rects[hit]
+                del self.enemy_vs[hit]
+                self.bullet = None
 
+            
     def draw(self) -> None:
         self.screen.fill(COLORS.bg)
 
@@ -156,7 +198,7 @@ class Game:
         panel = pygame.Rect(12, 12, 420, 40)
         pygame.draw.rect(self.screen, COLORS.panel, panel, border_radius=10)
 
-        text = f"Score: {self.score}    High: {self.high_score}"
+        text = f"Score: {self.score}    High: {self.high_score}         Ammo: {self.ammo} / {self.max_ammo}"
         surf = self.font.render(text, True, COLORS.text)
         self.screen.blit(surf, (panel.x + 12, panel.y + 12))
 
@@ -167,10 +209,12 @@ class Game:
         for r in self.enemy_rects:
             pygame.draw.rect(self.screen, COLORS.enemy, r, border_radius=8)
         pygame.draw.rect(self.screen, COLORS.player, self.player, border_radius=8)
-
+        if self.bullet is not None:
+            pygame.draw.rect(self.screen, COLORS.text, self.bullet)
+            
     def _draw_title(self) -> None:
         title = self.big_font.render("Intro Arcade", True, COLORS.text)
-        hint = self.font.render("Move with arrows/WASD.  Avoid red.  Collect gold.", True, COLORS.text)
+        hint = self.font.render("Move with arrows/WASD.  Shoot with the Space Bar. Avoid red.  Collect gold.", True, COLORS.text)
         hint2 = self.font.render("Press Enter to start.  Esc to quit.", True, COLORS.text)
 
         self.screen.blit(title, (self.w / 2 - title.get_width() / 2, 190))
@@ -185,3 +229,16 @@ class Game:
         self.screen.blit(title, (self.w / 2 - title.get_width() / 2, 190))
         self.screen.blit(msg, (self.w / 2 - msg.get_width() / 2, 250))
         self.screen.blit(hint, (self.w / 2 - hint.get_width() / 2, 280))
+    def _shoot(self) -> None:
+        if self.ammo <= 0:
+            return
+        direction = pygame.Vector2(self.player_v * 2)
+        if direction.length() == 0:
+                #basically no vel 
+            return 
+        self.ammo -= 1 
+        direction = direction.normalize()
+        
+        self.bullet = pygame.Rect(self.player.centerx, self.player.centery, 6, 6)
+    
+        self.bullet_v = direction * self.bullet_speed
