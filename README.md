@@ -1,9 +1,10 @@
 # COMP301Assignment1
 
 <h3>Features Added:</h3></br>
-  -The ability to shoot depending on the moving direction of the player and destroy enemies rectangles </br>
+  -The ability to shoot depending on the moving direction of the player by using the space bar </br>
+  - Hitting an enemy with a shot will result with it being destroyed until new enemies appear upon picking up a coin</br>
   -An ammo system the utilizes the present coin system</br>
-  -Enemy respawns upon picking up a coin</br>
+  
 
   <h3>Tuning log:</h3></br>
     -Initially I had the bullet larger but it felt too trivial to hit enemies</br>
